@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WIN-TOOLS RDC</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #22c55e; --muted: #94a3b8; --danger: #ef4444; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--card); border-bottom: 1px solid #334155; }
+    .menu-btn { font-size: 22px; background: none; border: none; color: var(--text); cursor: pointer; }
+    .sidebar { position: fixed; top: 0; left: -260px; width: 250px; height: 100%; background: #020617; transition: 0.25s; z-index: 100; padding-top: 20px; border-right: 1px solid #334155; }
+    .sidebar.open { left: 0; }
+    .nav-item { display: block; width: 100%; text-align: left; padding: 14px 20px; background: none; border: none; color: var(--text); font-size: 15px; border-bottom: 1px solid #1e293b; }
+    .nav-item.active { background: #1e293b; color: var(--accent); font-weight: bold; }
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 90; }
+    .overlay.open { display: block; }
+    main { padding: 16px; max-width: 500px; margin: auto; }
+    .card { background: var(--card); padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+    .code-row { margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; }
+    .input-group { display: flex; gap: 6px; }
+    input[type="text"] { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 14px; text-transform: uppercase; min-width: 0; }
+    .btn-sm { padding: 8px 10px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; color: white; }
+    .btn-paste { background: #3b82f6; }
+    .btn-val { background: #10b981; }
+    .btn-del { background: var(--danger); }
+    .val-msg { font-size: 12px; margin-top: 6px; }
+    .btn-main { width: 100%; padding: 14px; border: none; border-radius: 8px; background: var(--accent); color: #052e16; font-size: 16px; font-weight: bold; margin-top: 8px; }
+    .btn-add { width: 100%; padding: 10px; border: 1px dashed #64748b; background: none; color: var(--muted); border-radius: 8px; }
+    .section { display: none; }
+    .section.active { display: block; }
+  </style>
+</head>
+<body>
+<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+<nav class="sidebar" id="sidebar">
+  <h3 style="padding:0 20px; color:var(--accent);">WIN-TOOLS RDC</h3>
+  <button class="nav-item active" onclick="switchTab('botslip', this)">🎟️ Bot_slip</button>
+  <button class="nav-item" onclick="switchTab('tipster', this)">🏆 Tipster</button>
+  <button class="nav-item" onclick="switchTab('buildbet', this)">🛠️ Build Bet</button>
+  <button class="nav-item" onclick="switchTab('historique', this)">📜 Historique</button>
+</nav>
+<header>
+  <button class="menu-btn" onclick="toggleMenu()">☰</button>
+  <strong>WIN-TOOLS</strong>
+  <span id="srv-status" style="font-size:12px;">⚪ Vérif...</span>
+</header>
+<main>
+  <div id="tab-botslip" class="section active">
+    <div class="card">
+      <h3 style="margin-top:0">🎟️ Fusionner des tickets</h3>
+      <div id="codes-container"></div>
+      <button class="btn-add" onclick="ajouterChamp()">+ Ajouter un code</button>
+    </div>
+    <button class="btn-main" onclick="fusionnerTout()"> 🔄 FUSIONNER LES TICKETS</button>
+    <div class="card" id="resultat-box" style="display:none; margin-top:16px; border:1px solid var(--accent);">
+      <div id="resultat-contenu"></div>
+    </div>
+  </div>
+  <div id="tab-tipster" class="section"><div class="card"><h3>🏆 Tipster</h3><p style="color:var(--muted);">Module prêt.</p></div></div>
+  <div id="tab-buildbet" class="section"><div class="card"><h3>🛠️ Build Bet</h3><p style="color:var(--muted);">Module prêt.</p></div></div>
+  <div id="tab-historique" class="section"><div class="card"><h3 style="margin-top:0">📜 Historique</h3><div id="hist-list"></div></div></div>
+</main>
+<script>
+  const tg = window.Telegram.WebApp; tg.expand();
+  const API_BASE = new URLSearchParams(window.location.search).get("api") || "";
+
+  function toggleMenu() {
+    document.getElementById("sidebar").classList.toggle("open");
+    document.getElementById("overlay").classList.toggle("open");
+  }
+  function switchTab(id, btn) {
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+    document.getElementById("tab-" + id).classList.add("active");
+    btn.classList.add("active");
+    toggleMenu();
+    if (id === "historique") chargerHistorique();
+  }
+  function ajouterChamp() {
+    const div = document.createElement("div");
+    div.className = "code-row";
+    div.innerHTML = `<div class="input-group"><input type="text" placeholder="Ex: B699485873"><button class="btn-sm btn-paste" onclick="collerCode(this)">📋 Paste</button><button class="btn-sm btn-val" onclick="validerCode(this)">✅</button><button class="btn-sm btn-del" onclick="this.closest('.code-row').remove()">✕</button></div><div class="val-msg"></div>`;
+    document.getElementById("codes-container").appendChild(div);
+  }
+  async function collerCode(btn) {
+    const input = btn.parentElement.querySelector("input");
+    try {
+      const t = await navigator.clipboard.readText();
+      const m = t.toUpperCase().match(/\bB\d+\b/);
+      input.value = m ? m[0] : t.trim();
+    } catch (e) { input.focus(); }
+  }
+  async function validerCode(btn) {
+    const row = btn.closest(".code-row");
+    const code = row.querySelector("input").value.trim().toUpperCase();
+    const msg = row.querySelector(".val-msg");
+    if (!code) return;
+    msg.textContent = "⏳ Vérification...";
+    const r = await fetch(API_BASE + "/api/botslip/valider", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code}) });
+    const d = await r.json();
+    msg.style.color = d.ok ? "#22c55e" : "#ef4444";
+    msg.textContent = d.ok ? `✔️ Valide (${d.nb_matchs} matchs • Cote ${d.cote})` : `❌ ${d.erreur}`;
+  }
+  async function fusionnerTout() {
+    const codes = Array.from(document.querySelectorAll("#codes-container input")).map(i => i.value.trim()).filter(v => v);
+    if (codes.length < 2) return alert("Entre au moins 2 codes.");
+    const box = document.getElementById("resultat-box");
+    const cont = document.getElementById("resultat-contenu");
+    box.style.display = "block"; cont.textContent = "🔄 Fusion en cours...";
+    const r = await fetch(API_BASE + "/api/botslip/fusionner", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({codes}) });
+    const d = await r.json();
+    if (d.ok) {
+      cont.innerHTML = `<div style="font-size:18px;font-weight:bold;color:#22c55e;">✅ Code : ${d.code_final}</div><p>⚽ ${d.nb_matchs} Matchs | 📈 Cote : <b>${d.cote_totale}</b></p><button class="btn-main" onclick="navigator.clipboard.writeText('${d.code_final}');alert('Copié !')">📋 Copier</button>`;
+    } else { cont.innerHTML = `<div style="color:#ef4444;">❌ ${d.erreur}</div>`; }
+  }
+  async function chargerHistorique() {
+    const r = await fetch(API_BASE + "/api/historique");
+    const l = await r.json();
+    document.getElementById("hist-list").innerHTML = l.length ? l.map(i => `<div style="padding:8px 0;border-bottom:1px solid #334155;"><b>${i.code}</b> (${i.nb_matchs} matchs • ${i.cote}) - <small>${i.date}</small></div>`).join("") : "Aucun ticket.";
+  }
+  async function verifierServeur() {
+    try { const r = await fetch(API_BASE + "/api/ping"); if (r.ok) { const s = document.getElementById("srv-status"); s.textContent = "🟢 Connecté"; s.style.color = "#22c55e"; } } catch (e) {}
+  }
+  ajouterChamp(); ajouterChamp(); verifierServeur();
+</script>
+</body>
+</html>
