@@ -3,6 +3,57 @@
 Frontend statique (HTML/CSS/JS) de la Mini App, déployé via GitHub Pages :
 **https://molotovxpro.github.io/win-tools-ui/**
 
+## Architecture
+
+Aucun build : modules ES natifs + feuilles CSS séparées, directement servis par GitHub Pages.
+
+```
+win-tools-ui/
+├── index.html                 coquille : header, navigation, conteneurs
+├── assets/
+│   └── favicon.svg
+├── css/
+│   ├── tokens.css             variables (couleurs, typo, espacements, rayons)
+│   ├── base.css               reset, accessibilité, focus
+│   ├── layout.css             shell responsive (topbar, sidebar, bottom bar)
+│   ├── components.css         onglets, placeholders, toasts
+│   └── views/
+│       └── bot-slip.css       styles de l'écran Bot_slip
+└── js/
+    ├── app.js                 point d'entrée
+    ├── config.js              URL API, jeton dev, constantes
+    ├── core/
+    │   ├── api.js             apiFetch + contrôle d'autorisation
+    │   ├── clipboard.js       copie avec repli
+    │   ├── dom.js             helpers DOM et formatage
+    │   ├── storage.js         sessionStorage tolérant aux erreurs
+    │   └── telegram.js        SDK, thème, haptique
+    ├── components/
+    │   └── result-card.js     carte résultat / erreur
+    ├── features/
+    │   └── bot-slip/
+    │       └── codes-form.js  lignes, validation, doublons, fusion
+    ├── ui/
+    │   ├── banner.js          bannière de configuration
+    │   ├── icons.js           icônes SVG
+    │   ├── navigation.js      onglets SPA + clavier
+    │   ├── status.js          pastille serveur
+    │   └── toast.js           notifications
+    └── views/
+        ├── index.js           registre et ordre des vues
+        ├── bot-slip.js
+        ├── home.js
+        ├── tipster.js
+        ├── build-bet.js
+        ├── history.js
+        └── placeholder.js
+```
+
+Chaque vue expose `{ id, label, icon, desc, home?, template(), monter?() }`.
+`template()` retourne le balisage, `monter()` n'est appelé qu'une fois au démarrage :
+l'état (codes saisis, résultat) est donc conservé quand on change d'onglet.
+Ajouter un écran = un fichier dans `js/views/` + une entrée dans `js/views/index.js`.
+
 ## Navigation
 
 Cinq onglets : **Bot_slip**, **Tipster**, **Accueil** (centré sur mobile),
@@ -39,6 +90,8 @@ token du bot. Ouvrir la page hors Telegram (ou depuis un simple navigateur) renv
 donc `401`.
 
 ## Tester en local
+
+Les modules ES ne fonctionnent pas en `file://` : sers toujours le dossier via HTTP.
 
 ```sh
 python3 -m http.server 8080
