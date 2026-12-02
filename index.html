@@ -72,6 +72,10 @@
   if (API_PARAM) sessionStorage.setItem("win_api", API_PARAM);
   const API_BASE = (API_PARAM || sessionStorage.getItem("win_api") || "").replace(/\/+$/, "");
 
+  const DEV_PARAM = new URLSearchParams(window.location.search).get("dev");
+  if (DEV_PARAM) sessionStorage.setItem("win_dev", DEV_PARAM);
+  const DEV_TOKEN = sessionStorage.getItem("win_dev");
+
   const CODE_RE = /^B\d{4,}$/;
 
   function escapeHtml(v) {
@@ -80,10 +84,13 @@
 
   async function apiFetch(path, options = {}) {
     if (!API_BASE) throw new Error("Serveur non configuré. Ouvre l'app depuis le bouton Telegram.");
+    const entetes = new Headers(options.headers || {});
+    if (tg && tg.initData) entetes.set("X-Telegram-Init-Data", tg.initData);
+    if (DEV_TOKEN) entetes.set("X-Dev-Token", DEV_TOKEN);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 25000);
     try {
-      const r = await fetch(API_BASE + path, { ...options, signal: ctrl.signal });
+      const r = await fetch(API_BASE + path, { ...options, headers: entetes, signal: ctrl.signal });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erreur || `Erreur serveur (${r.status})`);
       return d;
@@ -212,19 +219,24 @@
       return;
     }
     try {
-      const r = await fetch(API_BASE + "/api/ping");
-      s.textContent = r.ok ? "🟢 Connecté" : "🔴 Hors ligne";
-      s.style.color = r.ok ? "#22c55e" : "#ef4444";
+      await apiFetch("/api/ping");
+      s.textContent = "🟢 Connecté";
+      s.style.color = "#22c55e";
+      s.title = "";
     } catch (e) {
-      s.textContent = "🔴 Hors ligne";
-      s.style.color = "#ef4444";
+      const auth = e.message.includes("Session Telegram");
+      s.textContent = auth ? "🔒 Non autorisé" : "🔴 Hors ligne";
+      s.style.color = auth ? "#f59e0b" : "#ef4444";
+      s.title = e.message;
     }
   }
-  if (!API_BASE) {
+  if (!API_BASE || (!(tg && tg.initData) && !DEV_TOKEN)) {
     const b = document.createElement("div");
     b.className = "card";
     b.style.border = "1px solid var(--danger)";
-    b.textContent = "⚠️ Serveur non configuré : ouvre la Mini App depuis le bouton du bot Telegram.";
+    b.textContent = API_BASE
+      ? "🔒 Ouvre cette Mini App depuis le bouton du bot Telegram pour autoriser l'accès."
+      : "⚠️ Serveur non configuré : ouvre la Mini App depuis le bouton du bot Telegram.";
     document.querySelector("main").prepend(b);
   }
   ajouterChamp(); ajouterChamp(); verifierServeur();
