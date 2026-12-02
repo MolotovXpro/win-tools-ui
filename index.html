@@ -2,245 +2,649 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0f172a">
   <title>WIN-TOOLS RDC</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #22c55e; --muted: #94a3b8; --danger: #ef4444; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--card); border-bottom: 1px solid #334155; }
-    .menu-btn { font-size: 22px; background: none; border: none; color: var(--text); cursor: pointer; }
-    .sidebar { position: fixed; top: 0; left: -260px; width: 250px; height: 100%; background: #020617; transition: 0.25s; z-index: 100; padding-top: 20px; border-right: 1px solid #334155; }
-    .sidebar.open { left: 0; }
-    .nav-item { display: block; width: 100%; text-align: left; padding: 14px 20px; background: none; border: none; color: var(--text); font-size: 15px; border-bottom: 1px solid #1e293b; }
-    .nav-item.active { background: #1e293b; color: var(--accent); font-weight: bold; }
-    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 90; }
-    .overlay.open { display: block; }
-    main { padding: 16px; max-width: 500px; margin: auto; }
-    .card { background: var(--card); padding: 16px; border-radius: 12px; margin-bottom: 16px; }
-    .code-row { margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; }
-    .input-group { display: flex; gap: 6px; }
-    input[type="text"] { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 14px; text-transform: uppercase; min-width: 0; }
-    .btn-sm { padding: 8px 10px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; color: white; }
-    .btn-paste { background: #3b82f6; }
-    .btn-val { background: #10b981; }
-    .btn-del { background: var(--danger); }
-    .val-msg { font-size: 12px; margin-top: 6px; }
-    .btn-main { width: 100%; padding: 14px; border: none; border-radius: 8px; background: var(--accent); color: #052e16; font-size: 16px; font-weight: bold; margin-top: 8px; }
-    .btn-add { width: 100%; padding: 10px; border: 1px dashed #64748b; background: none; color: var(--muted); border-radius: 8px; }
-    .section { display: none; }
-    .section.active { display: block; }
+    :root {
+      --bg: #0f172a;
+      --surface: #1a2438;
+      --surface-2: #243047;
+      --text: #f8fafc;
+      --hint: #94a3b8;
+      --link: #60a5fa;
+      --accent: #22c55e;
+      --accent-text: #052e16;
+      --danger: #f87171;
+      --border: rgba(148, 163, 184, 0.18);
+      --radius: 14px;
+      --tabbar-h: 60px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button { font: inherit; color: inherit; }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .app {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- Barre supérieure ---------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 auto;
+      border-radius: 9px;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-mark svg { width: 18px; height: 18px; }
+
+    .brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .brand-tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--hint);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 6px;
+    }
+
+    .topbar-title {
+      display: none;
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--hint);
+      white-space: nowrap;
+    }
+
+    .status .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status[data-state="ok"] { color: var(--accent); }
+    .status[data-state="offline"] { color: var(--danger); }
+    .status[data-state="auth"] { color: #f59e0b; }
+
+    /* ---------- Contenu ---------- */
+    .main-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .content {
+      flex: 1;
+      width: 100%;
+      padding: 16px;
+      padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom));
+    }
+
+    .banner {
+      max-width: 720px;
+      margin: 0 auto 16px;
+      padding: 12px 14px;
+      border: 1px solid var(--danger);
+      border-radius: 12px;
+      background: var(--surface);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .panel {
+      max-width: 720px;
+      margin: 0 auto;
+      animation: apparition 0.18s ease-out;
+    }
+
+    @keyframes apparition {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .panel-head h2 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .panel-head p {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: var(--hint);
+    }
+
+    .placeholder {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 44px 20px;
+      text-align: center;
+    }
+
+    .placeholder-ico {
+      width: 46px;
+      height: 46px;
+      margin: 0 auto 14px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+
+    .placeholder-title {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .placeholder-text {
+      margin: 0;
+      font-size: 13px;
+      color: var(--hint);
+    }
+
+    /* ---------- Navigation ---------- */
+    .sidebar { display: none; }
+
+    .tabbar {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 56px;
+      min-width: 0;
+      padding: 6px 2px;
+      border: 0;
+      background: none;
+      color: var(--hint);
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .tab .lbl {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .tab .ico-wrap {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+    }
+
+    .tab .ico { width: 22px; height: 22px; }
+
+    .tab[aria-selected="true"] { color: var(--accent); }
+    .tab[aria-selected="true"] .ico { stroke-width: 2.2; }
+
+    .tab--home .ico-wrap {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      transition: background 0.15s ease;
+    }
+
+    .tab--home[aria-selected="true"] .ico-wrap {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .tab:active { opacity: 0.7; }
+
+    /* ---------- Tablette / desktop ---------- */
+    @media (min-width: 720px) {
+      .app { flex-direction: row; }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        flex: 0 0 240px;
+        width: 240px;
+        height: 100vh;
+        height: 100dvh;
+        position: sticky;
+        top: 0;
+        padding: calc(18px + env(safe-area-inset-top)) 12px 18px;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+      }
+
+      .side-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 22px;
+      }
+
+      .side-nav .tab {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 14px;
+      }
+
+      .side-nav .tab .lbl { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+      .side-nav .tab .ico-wrap { width: 20px; height: 20px; }
+      .side-nav .tab .ico { width: 20px; height: 20px; }
+      .side-nav .tab--home .ico-wrap { background: none; }
+      .side-nav .tab[aria-selected="true"] { background: var(--surface-2); }
+      .side-nav .tab[aria-selected="true"] .ico-wrap { background: none; color: var(--accent); }
+
+      .side-foot {
+        margin-top: auto;
+        padding: 12px;
+        font-size: 11px;
+        color: var(--hint);
+      }
+
+      .tabbar { display: none; }
+
+      .topbar {
+        position: static;
+        padding: 20px 32px 0;
+        background: transparent;
+        border-bottom: 0;
+      }
+
+      .brand--mobile { display: none; }
+      .topbar-title { display: block; }
+
+      .content {
+        padding: 20px 32px 48px;
+        padding-bottom: 48px;
+      }
+    }
+
+    @media (min-width: 1040px) {
+      .content { padding-left: 48px; padding-right: 48px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
   </style>
 </head>
 <body>
-<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
-<nav class="sidebar" id="sidebar">
-  <h3 style="padding:0 20px; color:var(--accent);">WIN-TOOLS RDC</h3>
-  <button class="nav-item active" onclick="switchTab('botslip', this)">🎟️ Bot_slip</button>
-  <button class="nav-item" onclick="switchTab('tipster', this)">🏆 Tipster</button>
-  <button class="nav-item" onclick="switchTab('buildbet', this)">🛠️ Build Bet</button>
-  <button class="nav-item" onclick="switchTab('historique', this)">📜 Historique</button>
-</nav>
-<header>
-  <button class="menu-btn" onclick="toggleMenu()">☰</button>
-  <strong>WIN-TOOLS</strong>
-  <span id="srv-status" style="font-size:12px;">⚪ Vérif...</span>
-</header>
-<main>
-  <div id="tab-botslip" class="section active">
-    <div class="card">
-      <h3 style="margin-top:0">🎟️ Fusionner des tickets</h3>
-      <div id="codes-container"></div>
-      <button class="btn-add" onclick="ajouterChamp()">+ Ajouter un code</button>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <div class="brand">
+        <span class="brand-mark"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4z"/><path d="M13 7v2M13 11v2M13 15v2"/></svg></span>
+        <span class="brand-name">WIN-TOOLS</span>
+        <span class="brand-tag">RDC</span>
+      </div>
+      <nav class="side-nav" id="nav-side" role="tablist" aria-label="Sections" aria-orientation="vertical"></nav>
+      <div class="side-foot">Assistant paris sportifs</div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="brand brand--mobile">
+          <span class="brand-mark"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4z"/><path d="M13 7v2M13 11v2M13 15v2"/></svg></span>
+          <span class="brand-name">WIN-TOOLS</span>
+          <span class="brand-tag">RDC</span>
+        </div>
+        <h1 class="topbar-title" id="topbar-title">Accueil</h1>
+        <div class="status" id="srv-status" data-state="checking" role="status" aria-live="polite">
+          <span class="dot"></span>
+          <span id="srv-label">Vérif…</span>
+        </div>
+      </header>
+
+      <main class="content" id="content">
+        <div class="banner" id="banner" hidden></div>
+      </main>
     </div>
-    <button class="btn-main" onclick="fusionnerTout()"> 🔄 FUSIONNER LES TICKETS</button>
-    <div class="card" id="resultat-box" style="display:none; margin-top:16px; border:1px solid var(--accent);">
-      <div id="resultat-contenu"></div>
-    </div>
+
+    <nav class="tabbar" id="nav-bottom" role="tablist" aria-label="Sections"></nav>
   </div>
-  <div id="tab-tipster" class="section"><div class="card"><h3>🏆 Tipster</h3><p style="color:var(--muted);">Module prêt.</p></div></div>
-  <div id="tab-buildbet" class="section"><div class="card"><h3>🛠️ Build Bet</h3><p style="color:var(--muted);">Module prêt.</p></div></div>
-  <div id="tab-historique" class="section"><div class="card"><h3 style="margin-top:0">📜 Historique</h3><div id="hist-list"></div></div></div>
-</main>
-<script>
-  // Le SDK Telegram peut être absent (aperçu hors Telegram) : on ne bloque jamais le script.
-  const tg = window.Telegram && window.Telegram.WebApp;
-  if (tg) { tg.ready(); tg.expand(); }
 
-  // L'URL du tunnel est passée en ?api=... ; on la garde en session pour survivre à un reload.
-  const API_PARAM = new URLSearchParams(window.location.search).get("api");
-  if (API_PARAM) sessionStorage.setItem("win_api", API_PARAM);
-  const API_BASE = (API_PARAM || sessionStorage.getItem("win_api") || "").replace(/\/+$/, "");
+  <noscript>
+    <p style="padding:16px">Active JavaScript pour utiliser WIN-TOOLS.</p>
+  </noscript>
 
-  const DEV_PARAM = new URLSearchParams(window.location.search).get("dev");
-  if (DEV_PARAM) sessionStorage.setItem("win_dev", DEV_PARAM);
-  const DEV_TOKEN = sessionStorage.getItem("win_dev");
+  <script>
+    "use strict";
 
-  const CODE_RE = /^B\d{4,}$/;
-
-  function escapeHtml(v) {
-    return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  }
-
-  async function apiFetch(path, options = {}) {
-    if (!API_BASE) throw new Error("Serveur non configuré. Ouvre l'app depuis le bouton Telegram.");
-    const entetes = new Headers(options.headers || {});
-    if (tg && tg.initData) entetes.set("X-Telegram-Init-Data", tg.initData);
-    if (DEV_TOKEN) entetes.set("X-Dev-Token", DEV_TOKEN);
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25000);
-    try {
-      const r = await fetch(API_BASE + path, { ...options, headers: entetes, signal: ctrl.signal });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.erreur || `Erreur serveur (${r.status})`);
-      return d;
-    } catch (e) {
-      if (e.name === "AbortError") throw new Error("Délai dépassé, réessaie.");
-      throw e;
-    } finally {
-      clearTimeout(timer);
+    /* ---------- Telegram ---------- */
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
     }
-  }
 
-  function toggleMenu() {
-    document.getElementById("sidebar").classList.toggle("open");
-    document.getElementById("overlay").classList.toggle("open");
-  }
-  function switchTab(id, btn) {
-    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
-    document.getElementById("tab-" + id).classList.add("active");
-    btn.classList.add("active");
-    toggleMenu();
-    if (id === "historique") chargerHistorique();
-  }
-  function ajouterChamp() {
-    const div = document.createElement("div");
-    div.className = "code-row";
-    div.innerHTML = `<div class="input-group"><input type="text" placeholder="Ex: B699485873"><button class="btn-sm btn-paste" onclick="collerCode(this)">📋 Paste</button><button class="btn-sm btn-val" onclick="validerCode(this)">✅</button><button class="btn-sm btn-del" onclick="this.closest('.code-row').remove()">✕</button></div><div class="val-msg"></div>`;
-    document.getElementById("codes-container").appendChild(div);
-  }
-  async function collerCode(btn) {
-    const input = btn.parentElement.querySelector("input");
-    try {
-      const t = await navigator.clipboard.readText();
-      const m = t.toUpperCase().match(/\bB\d+\b/);
-      input.value = m ? m[0] : t.trim();
-    } catch (e) { input.focus(); }
-  }
-  async function validerCode(btn) {
-    const row = btn.closest(".code-row");
-    const input = row.querySelector("input");
-    const code = input.value.trim().toUpperCase();
-    const msg = row.querySelector(".val-msg");
-    if (!code) { msg.style.color = "#ef4444"; msg.textContent = "Entre un code."; return; }
-    if (!CODE_RE.test(code)) { msg.style.color = "#ef4444"; msg.textContent = "Format attendu : B + chiffres (ex. B699485873)."; return; }
-    msg.style.color = "var(--muted)";
-    msg.textContent = "⏳ Vérification...";
-    btn.disabled = true;
-    try {
-      const d = await apiFetch("/api/botslip/valider", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code })
-      });
-      msg.style.color = d.ok ? "#22c55e" : "#ef4444";
-      msg.textContent = d.ok ? `✔️ Valide (${d.nb_matchs} matchs • Cote ${d.cote})` : `❌ ${d.erreur || "Code invalide."}`;
-    } catch (e) {
-      msg.style.color = "#ef4444";
-      msg.textContent = `❌ ${e.message}`;
-    } finally {
-      btn.disabled = false;
-    }
-  }
-  async function copierTexte(texte) {
-    try {
-      await navigator.clipboard.writeText(texte);
-      alert("Code copié !");
-    } catch (e) {
-      alert("Copie impossible. Code : " + texte);
-    }
-  }
+    const PARAMS = new URLSearchParams(window.location.search);
+    const API_PARAM = PARAMS.get("api");
+    if (API_PARAM) sessionStorage.setItem("win_api", API_PARAM);
+    const API_BASE = (API_PARAM || sessionStorage.getItem("win_api") || "").replace(/\/+$/, "");
 
-  async function fusionnerTout() {
-    const codes = Array.from(document.querySelectorAll("#codes-container input"))
-      .map(i => i.value.trim().toUpperCase())
-      .filter(v => v);
-    const uniques = [...new Set(codes)];
-    if (uniques.length < 2) return alert("Entre au moins 2 codes différents.");
-    const invalide = uniques.find(c => !CODE_RE.test(c));
-    if (invalide) return alert(`Code invalide : ${invalide}\nFormat attendu : B + chiffres.`);
+    const DEV_PARAM = PARAMS.get("dev");
+    if (DEV_PARAM) sessionStorage.setItem("win_dev", DEV_PARAM);
+    const DEV_TOKEN = sessionStorage.getItem("win_dev");
 
-    const box = document.getElementById("resultat-box");
-    const cont = document.getElementById("resultat-contenu");
-    const btn = document.querySelector("#tab-botslip > .btn-main");
-    box.style.display = "block";
-    cont.textContent = "🔄 Fusion en cours...";
-    btn.disabled = true;
-    try {
-      const d = await apiFetch("/api/botslip/fusionner", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ codes: uniques })
-      });
-      if (d.ok) {
-        const alertes = (d.alertes || []).length
-          ? `<ul style="color:#f59e0b;font-size:13px;padding-left:18px;">${d.alertes.map(a => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
-          : "";
-        cont.innerHTML = `<div style="font-size:18px;font-weight:bold;color:#22c55e;">✅ Code : ${escapeHtml(d.code_final)}</div><p>⚽ ${d.nb_matchs} matchs | 📈 Cote : <b>${d.cote_totale}</b></p>${alertes}<button class="btn-main" onclick="copierTexte('${escapeHtml(d.code_final)}')">📋 Copier</button>`;
-        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
-      } else {
-        cont.innerHTML = `<div style="color:#ef4444;">❌ ${escapeHtml(d.erreur || "Fusion impossible.")}</div>`;
+    /* ---------- Thème ---------- */
+    const PALETTES = {
+      dark: {
+        bg: "#0f172a", surface: "#1a2438", surface2: "#243047",
+        text: "#f8fafc", hint: "#94a3b8", link: "#60a5fa",
+        accent: "#22c55e", accentText: "#052e16", danger: "#f87171",
+        border: "rgba(148, 163, 184, 0.18)"
+      },
+      light: {
+        bg: "#ffffff", surface: "#f4f5f8", surface2: "#e9ebf1",
+        text: "#0f172a", hint: "#5f6b7a", link: "#2563eb",
+        accent: "#16a34a", accentText: "#ffffff", danger: "#dc2626",
+        border: "rgba(15, 23, 42, 0.12)"
       }
-    } catch (e) {
-      cont.innerHTML = `<div style="color:#ef4444;">❌ ${escapeHtml(e.message)}</div>`;
-    } finally {
-      btn.disabled = false;
-      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    function appliquerTheme() {
+      const tp = (tg && tg.themeParams) || {};
+      const scheme = tg && tg.colorScheme
+        ? tg.colorScheme
+        : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      const base = PALETTES[scheme] || PALETTES.dark;
+      const vars = {
+        "--bg": tp.bg_color || base.bg,
+        "--surface": tp.secondary_bg_color || base.surface,
+        "--surface-2": tp.section_bg_color || base.surface2,
+        "--text": tp.text_color || base.text,
+        "--hint": tp.hint_color || base.hint,
+        "--link": tp.link_color || base.link,
+        "--accent": base.accent,
+        "--accent-text": base.accentText,
+        "--danger": tp.destructive_text_color || base.danger,
+        "--border": base.border
+      };
+      const root = document.documentElement.style;
+      Object.keys(vars).forEach((cle) => root.setProperty(cle, vars[cle]));
+      document.documentElement.dataset.scheme = scheme;
+
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", vars["--surface"]);
+
+      if (tg) {
+        try {
+          if (tg.setHeaderColor) tg.setHeaderColor(tp.secondary_bg_color || base.surface);
+          if (tg.setBackgroundColor) tg.setBackgroundColor(tp.bg_color || base.bg);
+        } catch (e) { /* API non supportée par cette version du client */ }
+      }
     }
-  }
-  async function chargerHistorique() {
-    const box = document.getElementById("hist-list");
-    box.textContent = "⏳ Chargement...";
-    try {
-      const l = await apiFetch("/api/historique");
-      box.innerHTML = Array.isArray(l) && l.length
-        ? l.map(i => `<div style="padding:8px 0;border-bottom:1px solid #334155;"><b>${escapeHtml(i.code)}</b> (${i.nb_matchs} matchs • ${i.cote}) - <small>${escapeHtml(i.date)}</small></div>`).join("")
-        : "Aucun ticket.";
-    } catch (e) {
-      box.innerHTML = `<span style="color:#ef4444;">❌ ${escapeHtml(e.message)}</span>`;
+
+    appliquerTheme();
+    if (tg && typeof tg.onEvent === "function") tg.onEvent("themeChanged", appliquerTheme);
+
+    /* ---------- API ---------- */
+    async function apiFetch(path, options = {}) {
+      if (!API_BASE) throw new Error("Serveur non configuré. Ouvre l'app depuis le bouton Telegram.");
+      const entetes = new Headers(options.headers || {});
+      if (tg && tg.initData) entetes.set("X-Telegram-Init-Data", tg.initData);
+      if (DEV_TOKEN) entetes.set("X-Dev-Token", DEV_TOKEN);
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      try {
+        const r = await fetch(API_BASE + path, { ...options, headers: entetes, signal: ctrl.signal });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.erreur || `Erreur serveur (${r.status})`);
+        return d;
+      } catch (e) {
+        if (e.name === "AbortError") throw new Error("Délai dépassé, réessaie.");
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
     }
-  }
-  async function verifierServeur() {
-    const s = document.getElementById("srv-status");
+
+    /* ---------- Navigation ---------- */
+    const TABS = [
+      { id: "botslip", label: "Bot_slip", icon: "ticket", desc: "Fusion de codes de partage Winner.bet." },
+      { id: "tipster", label: "Tipster", icon: "trophy", desc: "Pronostics et sélections du jour." },
+      { id: "accueil", label: "Accueil", icon: "home", desc: "Vue d'ensemble et accès rapides.", home: true },
+      { id: "buildbet", label: "Build Bet", icon: "tool", desc: "Combinés sur un même match." },
+      { id: "historique", label: "Historique", icon: "history", desc: "Tes derniers tickets fusionnés." }
+    ];
+
+    const ICONES = {
+      ticket: '<path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4z"/><path d="M13 7v2M13 11v2M13 15v2"/>',
+      trophy: '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2 1.5 3 4 3M17 6h3a1 1 0 0 1 1 1c0 2-1.5 3-4 3"/>',
+      home: '<path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+      tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+      history: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>'
+    };
+
+    function icone(nom) {
+      return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        (ICONES[nom] || "") + "</svg>";
+    }
+
+    function ordreSidebar() {
+      const accueil = TABS.filter((t) => t.home);
+      return accueil.concat(TABS.filter((t) => !t.home));
+    }
+
+    function rendreNav(conteneur, prefixe, liste) {
+      liste.forEach((t) => {
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.className = "tab" + (t.home ? " tab--home" : "");
+        bouton.id = prefixe + t.id;
+        bouton.dataset.tab = t.id;
+        bouton.setAttribute("role", "tab");
+        bouton.setAttribute("aria-selected", "false");
+        bouton.setAttribute("aria-controls", "tab-" + t.id);
+        bouton.tabIndex = -1;
+        bouton.innerHTML = '<span class="ico-wrap">' + icone(t.icon) + '</span><span class="lbl">' + t.label + "</span>";
+        conteneur.appendChild(bouton);
+      });
+    }
+
+    function rendrePanneaux() {
+      const content = document.getElementById("content");
+      TABS.forEach((t) => {
+        const section = document.createElement("section");
+        section.className = "panel";
+        section.id = "tab-" + t.id;
+        section.setAttribute("role", "tabpanel");
+        section.setAttribute("aria-label", t.label);
+        section.hidden = true;
+        section.innerHTML =
+          '<div class="panel-head"><h2>' + t.label + "</h2><p>" + t.desc + "</p></div>" +
+          '<div class="placeholder">' +
+            '<div class="placeholder-ico">' + icone(t.icon) + "</div>" +
+            '<p class="placeholder-title">Écran en construction</p>' +
+            '<p class="placeholder-text">Il sera rempli à la prochaine étape.</p>' +
+          "</div>";
+        content.appendChild(section);
+      });
+    }
+
+    function switchTab(id, options = {}) {
+      const cible = TABS.find((t) => t.id === id) || TABS.find((t) => t.home) || TABS[0];
+
+      document.querySelectorAll('[role="tab"]').forEach((bouton) => {
+        const actif = bouton.dataset.tab === cible.id;
+        bouton.setAttribute("aria-selected", actif ? "true" : "false");
+        bouton.tabIndex = actif ? 0 : -1;
+      });
+
+      document.querySelectorAll('[role="tabpanel"]').forEach((panneau) => {
+        panneau.hidden = panneau.id !== "tab-" + cible.id;
+      });
+
+      const titre = document.getElementById("topbar-title");
+      if (titre) titre.textContent = cible.label;
+      document.title = "WIN-TOOLS — " + cible.label;
+
+      sessionStorage.setItem("win_tab", cible.id);
+
+      if (!options.silent && tg && tg.HapticFeedback) {
+        try { tg.HapticFeedback.selectionChanged(); } catch (e) { /* ignore */ }
+      }
+    }
+
+    function activerClavier(nav) {
+      nav.addEventListener("keydown", (e) => {
+        const bouton = e.target.closest('[role="tab"]');
+        if (!bouton) return;
+        const items = Array.from(nav.querySelectorAll('[role="tab"]'));
+        const index = items.indexOf(bouton);
+        let suivant = null;
+
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") suivant = (index + 1) % items.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") suivant = (index - 1 + items.length) % items.length;
+        else if (e.key === "Home") suivant = 0;
+        else if (e.key === "End") suivant = items.length - 1;
+        if (suivant === null) return;
+
+        e.preventDefault();
+        const destination = items[suivant];
+        switchTab(destination.dataset.tab);
+        destination.focus();
+      });
+    }
+
+    /* ---------- Statut ---------- */
+    const statut = document.getElementById("srv-status");
+    const statutLabel = document.getElementById("srv-label");
+
+    function majStatut(etat, texte) {
+      statut.dataset.state = etat;
+      statutLabel.textContent = texte;
+      statut.title = texte;
+    }
+
+    async function verifierServeur() {
+      if (!API_BASE) {
+        majStatut("auth", "Non configuré");
+        return;
+      }
+      try {
+        await apiFetch("/api/ping");
+        majStatut("ok", "Connecté");
+      } catch (e) {
+        majStatut(e.message.includes("Session Telegram") ? "auth" : "offline",
+          e.message.includes("Session Telegram") ? "Non autorisé" : "Hors ligne");
+      }
+    }
+
+    /* ---------- Démarrage ---------- */
+    rendreNav(document.getElementById("nav-side"), "side-", ordreSidebar());
+    rendreNav(document.getElementById("nav-bottom"), "bottom-", TABS);
+    rendrePanneaux();
+
+    document.querySelectorAll('[role="tablist"]').forEach(activerClavier);
+
+    document.addEventListener("click", (e) => {
+      const bouton = e.target.closest('[role="tab"]');
+      if (bouton) switchTab(bouton.dataset.tab);
+    });
+
+    const banniere = document.getElementById("banner");
+    let messageBanniere = "";
     if (!API_BASE) {
-      s.textContent = "🔴 Non connecté";
-      s.style.color = "#ef4444";
-      return;
+      messageBanniere = "⚠️ Serveur non configuré : ouvre la Mini App depuis le bouton du bot Telegram.";
+    } else if (!(tg && tg.initData) && !DEV_TOKEN) {
+      messageBanniere = "🔒 Ouvre cette Mini App depuis le bouton du bot Telegram pour autoriser l'accès.";
     }
-    try {
-      await apiFetch("/api/ping");
-      s.textContent = "🟢 Connecté";
-      s.style.color = "#22c55e";
-      s.title = "";
-    } catch (e) {
-      const auth = e.message.includes("Session Telegram");
-      s.textContent = auth ? "🔒 Non autorisé" : "🔴 Hors ligne";
-      s.style.color = auth ? "#f59e0b" : "#ef4444";
-      s.title = e.message;
+    if (messageBanniere) {
+      banniere.hidden = false;
+      banniere.textContent = messageBanniere;
     }
-  }
-  if (!API_BASE || (!(tg && tg.initData) && !DEV_TOKEN)) {
-    const b = document.createElement("div");
-    b.className = "card";
-    b.style.border = "1px solid var(--danger)";
-    b.textContent = API_BASE
-      ? "🔒 Ouvre cette Mini App depuis le bouton du bot Telegram pour autoriser l'accès."
-      : "⚠️ Serveur non configuré : ouvre la Mini App depuis le bouton du bot Telegram.";
-    document.querySelector("main").prepend(b);
-  }
-  ajouterChamp(); ajouterChamp(); verifierServeur();
-  setInterval(verifierServeur, 60000);
-</script>
+
+    switchTab(sessionStorage.getItem("win_tab") || "accueil", { silent: true });
+    verifierServeur();
+    setInterval(verifierServeur, 60000);
+  </script>
 </body>
 </html>
