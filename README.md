@@ -3,6 +3,16 @@
 Frontend statique (HTML/CSS/JS) de la Mini App, déployé via GitHub Pages :
 **https://molotovxpro.github.io/win-tools-ui/**
 
+## Navigation
+
+Cinq onglets : **Bot_slip**, **Tipster**, **Accueil** (centré sur mobile),
+**Build Bet**, **Historique**. La bottom bar s'affiche sur mobile, la sidebar sur
+les écrans ≥ 720 px. L'onglet actif est mémorisé en `sessionStorage` et l'accueil
+est l'écran de démarrage.
+
+Les écrans sont pour l'instant des placeholders : ils seront remplis dans les
+prochaines étapes.
+
 ## Fonctionnement
 
 - Le bot Telegram ouvre cette page dans une WebApp avec le paramètre `?api=<url-du-tunnel>`.
