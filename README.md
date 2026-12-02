@@ -10,8 +10,18 @@ Cinq onglets : **Bot_slip**, **Tipster**, **Accueil** (centré sur mobile),
 les écrans ≥ 720 px. L'onglet actif est mémorisé en `sessionStorage` et l'accueil
 est l'écran de démarrage.
 
-Les écrans sont pour l'instant des placeholders : ils seront remplis dans les
-prochaines étapes.
+Les écrans sont pour l'instant des placeholders, sauf **Bot_slip** qui est
+opérationnel.
+
+## Bot_slip
+
+- Chaque code est validé automatiquement (600 ms après la saisie) via
+  `/api/botslip/valider`.
+- Les doublons sont signalés immédiatement et ne comptent qu'une fois.
+- La fusion (`Ctrl`/`Cmd` + `Entrée` ou bouton) appelle `/api/botslip/fusionner`.
+- Le résultat affiche le code final, le nombre de matchs, la cote et la validité ;
+  un bouton copie le code et les matchs ignorés sont repliés dans « Détails ».
+- Les codes saisis sont conservés dans `sessionStorage` (rechargement de la WebView).
 
 ## Fonctionnement
 
