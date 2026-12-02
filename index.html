@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WIN-TOOLS RDC</title>
-  <script src="https://telegram.org"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #22c55e; --muted: #94a3b8; --danger: #ef4444; }
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
@@ -63,8 +63,37 @@
   <div id="tab-historique" class="section"><div class="card"><h3 style="margin-top:0">📜 Historique</h3><div id="hist-list"></div></div></div>
 </main>
 <script>
-  const tg = window.Telegram.WebApp; tg.expand();
-  const API_BASE = new URLSearchParams(window.location.search).get("api") || "";
+  // Le SDK Telegram peut être absent (aperçu hors Telegram) : on ne bloque jamais le script.
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  // L'URL du tunnel est passée en ?api=... ; on la garde en session pour survivre à un reload.
+  const API_PARAM = new URLSearchParams(window.location.search).get("api");
+  if (API_PARAM) sessionStorage.setItem("win_api", API_PARAM);
+  const API_BASE = (API_PARAM || sessionStorage.getItem("win_api") || "").replace(/\/+$/, "");
+
+  const CODE_RE = /^B\d{4,}$/;
+
+  function escapeHtml(v) {
+    return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  async function apiFetch(path, options = {}) {
+    if (!API_BASE) throw new Error("Serveur non configuré. Ouvre l'app depuis le bouton Telegram.");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const r = await fetch(API_BASE + path, { ...options, signal: ctrl.signal });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.erreur || `Erreur serveur (${r.status})`);
+      return d;
+    } catch (e) {
+      if (e.name === "AbortError") throw new Error("Délai dépassé, réessaie.");
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   function toggleMenu() {
     document.getElementById("sidebar").classList.toggle("open");
@@ -94,36 +123,112 @@
   }
   async function validerCode(btn) {
     const row = btn.closest(".code-row");
-    const code = row.querySelector("input").value.trim().toUpperCase();
+    const input = row.querySelector("input");
+    const code = input.value.trim().toUpperCase();
     const msg = row.querySelector(".val-msg");
-    if (!code) return;
+    if (!code) { msg.style.color = "#ef4444"; msg.textContent = "Entre un code."; return; }
+    if (!CODE_RE.test(code)) { msg.style.color = "#ef4444"; msg.textContent = "Format attendu : B + chiffres (ex. B699485873)."; return; }
+    msg.style.color = "var(--muted)";
     msg.textContent = "⏳ Vérification...";
-    const r = await fetch(API_BASE + "/api/botslip/valider", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code}) });
-    const d = await r.json();
-    msg.style.color = d.ok ? "#22c55e" : "#ef4444";
-    msg.textContent = d.ok ? `✔️ Valide (${d.nb_matchs} matchs • Cote ${d.cote})` : `❌ ${d.erreur}`;
+    btn.disabled = true;
+    try {
+      const d = await apiFetch("/api/botslip/valider", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code })
+      });
+      msg.style.color = d.ok ? "#22c55e" : "#ef4444";
+      msg.textContent = d.ok ? `✔️ Valide (${d.nb_matchs} matchs • Cote ${d.cote})` : `❌ ${d.erreur || "Code invalide."}`;
+    } catch (e) {
+      msg.style.color = "#ef4444";
+      msg.textContent = `❌ ${e.message}`;
+    } finally {
+      btn.disabled = false;
+    }
   }
+  async function copierTexte(texte) {
+    try {
+      await navigator.clipboard.writeText(texte);
+      alert("Code copié !");
+    } catch (e) {
+      alert("Copie impossible. Code : " + texte);
+    }
+  }
+
   async function fusionnerTout() {
-    const codes = Array.from(document.querySelectorAll("#codes-container input")).map(i => i.value.trim()).filter(v => v);
-    if (codes.length < 2) return alert("Entre au moins 2 codes.");
+    const codes = Array.from(document.querySelectorAll("#codes-container input"))
+      .map(i => i.value.trim().toUpperCase())
+      .filter(v => v);
+    const uniques = [...new Set(codes)];
+    if (uniques.length < 2) return alert("Entre au moins 2 codes différents.");
+    const invalide = uniques.find(c => !CODE_RE.test(c));
+    if (invalide) return alert(`Code invalide : ${invalide}\nFormat attendu : B + chiffres.`);
+
     const box = document.getElementById("resultat-box");
     const cont = document.getElementById("resultat-contenu");
-    box.style.display = "block"; cont.textContent = "🔄 Fusion en cours...";
-    const r = await fetch(API_BASE + "/api/botslip/fusionner", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({codes}) });
-    const d = await r.json();
-    if (d.ok) {
-      cont.innerHTML = `<div style="font-size:18px;font-weight:bold;color:#22c55e;">✅ Code : ${d.code_final}</div><p>⚽ ${d.nb_matchs} Matchs | 📈 Cote : <b>${d.cote_totale}</b></p><button class="btn-main" onclick="navigator.clipboard.writeText('${d.code_final}');alert('Copié !')">📋 Copier</button>`;
-    } else { cont.innerHTML = `<div style="color:#ef4444;">❌ ${d.erreur}</div>`; }
+    const btn = document.querySelector("#tab-botslip > .btn-main");
+    box.style.display = "block";
+    cont.textContent = "🔄 Fusion en cours...";
+    btn.disabled = true;
+    try {
+      const d = await apiFetch("/api/botslip/fusionner", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codes: uniques })
+      });
+      if (d.ok) {
+        const alertes = (d.alertes || []).length
+          ? `<ul style="color:#f59e0b;font-size:13px;padding-left:18px;">${d.alertes.map(a => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
+          : "";
+        cont.innerHTML = `<div style="font-size:18px;font-weight:bold;color:#22c55e;">✅ Code : ${escapeHtml(d.code_final)}</div><p>⚽ ${d.nb_matchs} matchs | 📈 Cote : <b>${d.cote_totale}</b></p>${alertes}<button class="btn-main" onclick="copierTexte('${escapeHtml(d.code_final)}')">📋 Copier</button>`;
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+      } else {
+        cont.innerHTML = `<div style="color:#ef4444;">❌ ${escapeHtml(d.erreur || "Fusion impossible.")}</div>`;
+      }
+    } catch (e) {
+      cont.innerHTML = `<div style="color:#ef4444;">❌ ${escapeHtml(e.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   }
   async function chargerHistorique() {
-    const r = await fetch(API_BASE + "/api/historique");
-    const l = await r.json();
-    document.getElementById("hist-list").innerHTML = l.length ? l.map(i => `<div style="padding:8px 0;border-bottom:1px solid #334155;"><b>${i.code}</b> (${i.nb_matchs} matchs • ${i.cote}) - <small>${i.date}</small></div>`).join("") : "Aucun ticket.";
+    const box = document.getElementById("hist-list");
+    box.textContent = "⏳ Chargement...";
+    try {
+      const l = await apiFetch("/api/historique");
+      box.innerHTML = Array.isArray(l) && l.length
+        ? l.map(i => `<div style="padding:8px 0;border-bottom:1px solid #334155;"><b>${escapeHtml(i.code)}</b> (${i.nb_matchs} matchs • ${i.cote}) - <small>${escapeHtml(i.date)}</small></div>`).join("")
+        : "Aucun ticket.";
+    } catch (e) {
+      box.innerHTML = `<span style="color:#ef4444;">❌ ${escapeHtml(e.message)}</span>`;
+    }
   }
   async function verifierServeur() {
-    try { const r = await fetch(API_BASE + "/api/ping"); if (r.ok) { const s = document.getElementById("srv-status"); s.textContent = "🟢 Connecté"; s.style.color = "#22c55e"; } } catch (e) {}
+    const s = document.getElementById("srv-status");
+    if (!API_BASE) {
+      s.textContent = "🔴 Non connecté";
+      s.style.color = "#ef4444";
+      return;
+    }
+    try {
+      const r = await fetch(API_BASE + "/api/ping");
+      s.textContent = r.ok ? "🟢 Connecté" : "🔴 Hors ligne";
+      s.style.color = r.ok ? "#22c55e" : "#ef4444";
+    } catch (e) {
+      s.textContent = "🔴 Hors ligne";
+      s.style.color = "#ef4444";
+    }
+  }
+  if (!API_BASE) {
+    const b = document.createElement("div");
+    b.className = "card";
+    b.style.border = "1px solid var(--danger)";
+    b.textContent = "⚠️ Serveur non configuré : ouvre la Mini App depuis le bouton du bot Telegram.";
+    document.querySelector("main").prepend(b);
   }
   ajouterChamp(); ajouterChamp(); verifierServeur();
+  setInterval(verifierServeur, 60000);
 </script>
 </body>
 </html>
