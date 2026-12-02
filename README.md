@@ -10,6 +10,14 @@ Frontend statique (HTML/CSS/JS) de la Mini App, déployé via GitHub Pages :
 - Le SDK officiel `https://telegram.org/js/telegram-web-app.js` fournit `window.Telegram.WebApp`.
 - Si la page est ouverte hors Telegram, elle reste fonctionnelle mais sans les fonctions natives (haptique, thème, etc.).
 
+## Sécurité
+
+L'API backend refuse toute requête sans `initData` Telegram valide. Le SDK fournit
+`Telegram.WebApp.initData`, envoyé automatiquement dans l'en-tête
+`X-Telegram-Init-Data` à chaque appel : le backend vérifie sa signature HMAC avec le
+token du bot. Ouvrir la page hors Telegram (ou depuis un simple navigateur) renvoie
+donc `401`.
+
 ## Tester en local
 
 ```sh
@@ -18,6 +26,16 @@ python3 -m http.server 8080
 
 Puis ouvrir `http://127.0.0.1:8080/?api=http://127.0.0.1:5000`
 (le backend doit tourner, voir [win-tools-backend](https://github.com/MolotovXpro/win-tools-backend)).
+
+Hors Telegram, il faut activer un jeton de développement côté backend :
+
+```sh
+# dans le .env du backend
+DEV_API_TOKEN=mon-secret-local
+```
+
+puis ouvrir `http://127.0.0.1:8080/?api=http://127.0.0.1:5000&dev=mon-secret-local`
+(le jeton est mémorisé dans `sessionStorage`). **Ne jamais définir `DEV_API_TOKEN` en production.**
 
 ## Déploiement
 
